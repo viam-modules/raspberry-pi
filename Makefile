@@ -23,7 +23,7 @@ module: build-$(DOCKER_ARCH) $(BIN_OUTPUT_PATH)/pigpiod-$(DOCKER_ARCH)/pigpiod
 
 .PHONY: build-$(DOCKER_ARCH)
 build-$(DOCKER_ARCH):
-	go build -o $(BIN_OUTPUT_PATH)/raspberry-pi-$(DOCKER_ARCH) main.go
+	go build -ldflags="-s -w" -o $(BIN_OUTPUT_PATH)/raspberry-pi-$(DOCKER_ARCH) main.go
 
 $(BIN_OUTPUT_PATH)/pigpiod-$(DOCKER_ARCH)/pigpiod:
 	mkdir -p $(BIN_OUTPUT_PATH)/pigpiod-$(DOCKER_ARCH)
