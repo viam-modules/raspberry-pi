@@ -1,6 +1,6 @@
 # [`raspberry-pi` module](https://app.viam.com/module/viam/raspberry-pi)
 
-This module implements the [`rdk:component:board` API](https://docs.viam.com/components/board/#api) and [`rdk:component:servo` API](https://docs.viam.com/components/servo/#api)
+This module implements the [`rdk:component:board` API](https://docs.viam.com/reference/apis/components/board/#api) and [`rdk:component:servo` API](https://docs.viam.com/reference/apis/components/servo/#api)
 
 This module provides the following models to access GPIO functionality (input, output, PWM, power, serial interfaces, etc.):
 
@@ -16,7 +16,7 @@ This module also provides a servo model:
 
 * `viam:raspberry-pi:rpi-servo` - Configure a servo controlled by the GPIO pins on the board. This model is not supported on the rpi5 board. On rpi5, use the `gpio` servo model.
 
-All of the Pis above are supported as [board components](https://docs.viam.com/operate/reference/components/board/), but some older models are not capable of running `viam-server`--see [Set up a computer or SBC](https://docs.viam.com/operate/get-started/setup/) for `viam-server` system requirements.
+All of the Pis above are supported as [board components](https://docs.viam.com/reference/components/board/), but some older models are not capable of running `viam-server`--see [Set up a computer or SBC](https://docs.viam.com/operate/get-started/setup/) for `viam-server` system requirements.
 
 ## Requirements
 
@@ -77,14 +77,14 @@ The following attributes are available for `pins`:
 
 | Name | Type | Required? | Description |
 | ---- | ---- | --------- | ----------- |
-|`pin`| string | **Required** | The physical pin number of the board's GPIO pin that you wish to configure the digital interrupt for. |
-|`name` | string | Optional | Your name for the digital interrupt. |
+|`pin`| string | **Required** | The physical pin number of the board pin to configure, as a GPIO pin or a digital interrupt. |
+|`name` | string | Optional | Your name for the pin. |
 |`type`| string | Optional | Whether the pin should be an `interrupt` or `gpio` pin. Default: `"gpio"` |
 |`pull`| string | Optional | Define whether the pins should be pull up or pull down. Omitting this uses your Pi's default configuration |
-|`debounce_ms`| string | Optional | define a signal debounce for your interrupts to help prevent false triggers. </li> </ul> |
+|`debounce_ms`| int | Optional | Define a signal debounce, in milliseconds, for your interrupts to help prevent false triggers. |
 
-* When an interrupt configured on your board processes a change in the state of the GPIO pin it is configured to monitor, it ticks to record the state change. You can stream these ticks with the board API's [`StreamTicks()`](https://docs.viam.com/components/board/#streamticks), or get the current value of the digital interrupt with Value().
-* Calling [`GetGPIO()`](https://docs.viam.com/components/board/#getgpio) on a GPIO pin, which you can do without configuring interrupts, is useful when you want to know a pin's value at specific points in your program, but is less precise and convenient than using an interrupt.
+* When an interrupt configured on your board processes a change in the state of the GPIO pin it is configured to monitor, it ticks to record the state change. You can stream these ticks with the board API's [`StreamTicks()`](https://docs.viam.com/reference/apis/components/board/#streamticks), or get the current value of the digital interrupt with Value().
+* Calling [`GetGPIO()`](https://docs.viam.com/reference/apis/components/board/#getgpio) on a GPIO pin, which you can do without configuring interrupts, is useful when you want to know a pin's value at specific points in your program, but is less precise and convenient than using an interrupt.
 
 ### `analogs`
 
@@ -94,25 +94,32 @@ ADCs are useful when building a robot, as they enable your board to read the ana
 
 To integrate an ADC into your machine, you must first physically connect the pins on your ADC to your board. The Pi 5 board does not currently support the use of analogs.
 
-Then, integrate `analogs` into the `attributes` of your board by adding the following to your board's JSON configuration:
+The module reads ADCs over SPI, which is disabled on the Raspberry Pi by default. Set [`enable_spi`](#enable_spi) to `true` in `board_settings`, as in the example below. If this changes the Pi's configuration, the module reboots the Pi.
+
+Then, integrate `analogs` into the `attributes` of your board by adding the following to your board's JSON configuration. This example reads two channels of an ADC such as an MCP3008 wired to SPI bus 0, with its chip select wired to physical pin 24 (CE0):
 
 ```json
-"analogs": [
-  {
-    "name": "current",
-    "channel": "1",
-    "spi_bus": "1",
-    "chip_select": "0",
-    "average_over_ms": 10,
-    "samples_per_sec": 1
-  },
-  {
-    "name": "pressure",
-    "channel": "0",
-    "spi_bus": "1",
-    "chip_select": "0"
+{
+  "analogs": [
+    {
+      "name": "current",
+      "channel": "1",
+      "spi_bus": "0",
+      "chip_select": "0",
+      "average_over_ms": 10,
+      "samples_per_sec": 1
+    },
+    {
+      "name": "pressure",
+      "channel": "0",
+      "spi_bus": "0",
+      "chip_select": "0"
+    }
+  ],
+  "board_settings": {
+    "enable_spi": true
   }
-]
+}
 ```
 
 The following attributes are available for `analogs`:
@@ -121,8 +128,8 @@ The following attributes are available for `analogs`:
 | ---- | ---- | --------- | ----------- |
 | `name` | string | **Required** | Your name for the analog reader. |
 | `channel` | string | **Required** | The pin number of the ADC's connection pin, wired to the board. This should be labeled as the physical index of the pin on the ADC. |
-| `chip_select` | string | **Required** | The chip select index of the board's connection pin, wired to the ADC. |
-| `spi_bus` | string | **Required** | The index of the SPI bus connecting the ADC and board. |
+| `chip_select` | string | **Required** | The chip select line wired to the ADC: `"0"` (physical pin 24, CE0) or `"1"` (physical pin 26, CE1). The module also accepts `"24"`, `"ce0"`, or `"io8"` for chip select 0, and `"26"`, `"ce1"`, or `"io7"` for chip select 1. |
+| `spi_bus` | string | **Required** | The index of the SPI bus connecting the ADC and board. Chip select pins 24 and 26 belong to SPI bus `"0"`. |
 | `average_over_ms` | int | Optional | Duration in milliseconds over which the rolling average of the analog input should be taken. |
 | `samples_per_sec` | int | Optional | Sampling rate of the analog input in samples per second. |
 
@@ -327,6 +334,6 @@ The daemon essentially supports all the same functionality as the traditional li
 
 ### Next steps
 
-To test your board or servo, click on the [**Test** panel](https://docs.viam.com/fleet/control) on your component's configuration page or on the **CONTROL** page.
+To test your board or servo, click on the [**Test** panel](https://docs.viam.com/monitor/default-interface/) on your component's configuration page or on the **CONTROL** page.
 
 If you want to see how you can make an LED blink with your Raspberry Pi, see [Make an LED Blink With Buttons And With Code](https://docs.viam.com/tutorials/get-started/blink-an-led/).
